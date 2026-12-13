@@ -479,3 +479,32 @@ Next exact step:
 5. If it renders, test at least one interactive diagram action (click a component/link, zoom, pan) to see whether native SEDRE interactions work.
 6. If it still fails, inspect the new console/network error; do not broaden the header rewrite without evidence.
 7. Update this log with the user's runtime result and next step.
+
+
+### Follow-up: first header rewrite did not affect SVGZ response — 2026-12-13
+
+User tested build from commit `a4c848f`. The diagram still showed the XML Encoding error.
+The new DevTools Response Headers screenshot for the SVGZ request still showed:
+- Content-Type: `image/svg+xml`
+- No Content-Encoding header.
+
+Conclusion:
+- The first webRequest handler did not alter the actual SVGZ response as observed by Chromium.
+- The raw GZIP diagnosis remains valid; the attempted header rewrite was not effective.
+
+Follow-up code adjustment:
+- Commit `e1de9b3d8acb93ab77b2a3e3f9c745b19ce788a7`: register the handler directly on the session belonging to each created WebContentsView rather than assuming defaultSession.
+- Use a broad URL filter but enforce exact origin, path (`/Sdr/svgLoader` or `/Sdr/svgLoader2`) and `.svgz` query parameter checks inside the callback.
+- Preserve all response headers and add Content-Encoding only when absent.
+- Commit `a6232dc52d1803815f1f69a9402508fd6b680919`: remove unused import.
+- GitHub Actions run for `e1de9b3`: https://github.com/mcficoo-coder/AutoDiag-Browser/actions/runs/49170386003 (in progress at handoff).
+- GitHub Actions run for `a6232dc`: https://github.com/mcficoo-coder/AutoDiag-Browser/actions/runs/49170395472 (queued at handoff).
+- No runtime test of this follow-up has yet occurred.
+
+Next exact step:
+1. Wait for the latest run `49170395472` to complete and verify success.
+2. Download its Windows build artifact.
+3. Reproduce the same diagram.
+4. Check whether Response Headers now contain `Content-Encoding: gzip`.
+5. If header still absent, stop iterating on response-header mutation and switch to a controlled same-session fetch/decompression bridge (or another explicit SVGZ loading path) instead of broadening the webRequest workaround.
+6. If header appears but rendering still fails, inspect the new parser/console error and verify whether Chromium decompressed the response body.
