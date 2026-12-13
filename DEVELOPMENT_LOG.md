@@ -327,3 +327,65 @@ Auto-update plan (not implemented yet):
 - Auto-update will work in installed packaged builds, not while running `npm run electron:dev`.
 - Preserve user data and browser session/profile; do not overwrite local settings.
 - Do not claim update support until a packaged installer and an end-to-end update between two releases are tested.
+
+
+
+## 12. SEDRE diagram rendering / XML encoding error — 2026-12-13
+
+### User-visible symptom (latest test)
+- User successfully logs into SEDRE 4.6.0, selects Peugeot 206, navigates through the menus and reaches the diagram page.
+- Current page URL shown in the screenshot:
+  `http://127.0.0.1:6092/Sdr/postListeDomaineFonction.do?r_id_fonction=51747&r_id_domaine=35`
+- The SEDRE page layout and navigation tree render, but the diagram area displays:
+  `This page contains the following errors: error on line 1 at column 1: Encoding error`
+  followed by `Below is a rendering of the page up to the first error.`
+- Earlier screenshot showed another diagram-related URL:
+  `/Sdr/postAffineRechercheDescripteur.do?r_id_descripteur=23219`
+  with the same XML encoding error.
+- This is now a confirmed milestone: WebContentsView migration fixed the previous vehicle-selection/navigation blocker sufficiently for the user to reach the diagram page. Diagram rendering remains broken.
+- User reports the same visible symptom in Brave, so it is not unique to AutoDiag Browser.
+
+### Latest DevTools screenshot — important diagnostic correction
+- User opened DevTools with Ctrl+Shift+I and selected Network.
+- Network list contained only three resources belonging to the AutoDiag Browser React shell:
+  - index.html (document)
+  - index-*.js (script)
+  - index-*.css (stylesheet)
+- It did NOT show SEDRE requests. The DevTools window is attached to the main BrowserWindow/React shell, not to the separate Electron WebContentsView that hosts SEDRE.
+- Therefore the user was not able to inspect `postAffineRechercheDescripteur.do` response headers from this DevTools window. The absence of SEDRE requests in this list is expected from the current multi-WebContentsView architecture; it does not mean SEDRE made no requests.
+- Do not ask the user to repeat the same DevTools steps until the app provides a way to inspect the active WebContentsView.
+
+### Current diagnosis
+Verified:
+- SEDRE login and vehicle selection/navigation now work far enough to reach diagram pages in AutoDiag Browser.
+- The diagram page is failing with an XML parser error at line 1, column 1: Encoding error.
+- The same symptom occurs in Brave.
+- The current app's separate SchematicViewer can read local SVG and gzip-compressed SVGZ files using DecompressionStream and TextDecoder, but it is not yet connected to SEDRE's live diagram response.
+- SchematicViewer currently parses SVG as UTF-8 XML, sanitizes scripts/foreignObject/event handlers/external links, and displays a static SVG. It does not preserve SEDRE's interactive event behavior yet.
+
+Not yet known:
+- Actual Content-Type and Content-Encoding response headers for the SEDRE diagram/resource request.
+- Whether the server returns SVG, SVGZ, another compressed response, or an XML document with a conflicting/incorrect encoding declaration.
+- Whether bytes are corrupted before reaching the browser XML parser, or whether the parser rejects a legacy encoding declaration/byte sequence.
+- Whether the relevant resource is returned by `postListeDomaineFonction.do`, `postAffineRechercheDescripteur.do`, `svgLoader`, `svgLoader2`, or a subsequent request.
+
+### Next engineering step — do this before asking user for more DevTools screenshots
+1. Add a safe way to open DevTools for the ACTIVE WebContentsView (e.g. IPC command from the React shell to call `view.webContents.openDevTools({ mode: "detach" })` for the active tab). Keep the main-window DevTools and child-view DevTools clearly distinguished.
+2. Alternatively/additionally add temporary diagnostic logging in Electron main process using `webRequest` for the SEDRE origin `http://127.0.0.1:6092`, recording only URL path, method, status, MIME type, and content-encoding/response headers where available. Never log Cookie, Set-Cookie, Authorization, or request bodies/session secrets.
+3. Once DevTools is attached to the active WebContentsView, reproduce the diagram error and inspect the actual diagram-related request. Capture only:
+   - Request URL/path and method
+   - Status
+   - Response Headers: Content-Type, Content-Encoding, Content-Length (if present)
+   - Response preview/first bytes only if safe and without session tokens
+   Never share Cookie, Set-Cookie, Authorization, or session IDs.
+4. Identify whether SEDRE's response is compressed SVGZ or XML and decode bytes according to actual encoding/BOM/XML declaration rather than assuming UTF-8.
+5. Build a controlled fetch/bridge for the authenticated SEDRE resource only after confirming the request and response. Preserve same-origin session credentials securely; never expose cookies to the React renderer or logs.
+6. Feed the decoded SVG into the existing SchematicViewer. Then separately implement SEDRE interactive links/events; current viewer is static-only and sanitizes those behaviors.
+
+### User workflow / project handoff requirements (mandatory)
+- Every newly discovered problem must be recorded in DEVELOPMENT_LOG.md as its own dated section.
+- Each problem entry must include: exact user-visible symptom, affected URL/component, what has been verified, what remains unknown, attempted fixes/tests, and the precise next step where work stopped.
+- Update the entry whenever new evidence arrives or a fix is attempted; record commit SHA and build/test outcome for code changes.
+- At the start of EVERY new ChatGPT conversation about AutoDiag Browser, read DEVELOPMENT_LOG.md and inspect the current repository state before proposing or changing code. Continue from the exact "Next engineering step" of the latest unresolved issue; do not make the user repeat prior diagnostics.
+- At the end of each work session, update DEVELOPMENT_LOG.md with current status and handoff instructions so the next chat can resume without losing context.
+- Never record or reproduce Cookie, Set-Cookie, Authorization, passwords, or session identifiers.
