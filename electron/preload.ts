@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("autoDiag", {
   back: (id: number) => ipcRenderer.invoke("browser:back", id),
   forward: (id: number) => ipcRenderer.invoke("browser:forward", id),
   reload: (id: number) => ipcRenderer.invoke("browser:reload", id),
+  openDevTools: (id: number) => ipcRenderer.invoke("browser:open-devtools", id),
   setBounds: (id: number, bounds: { x: number; y: number; width: number; height: number }) =>
     ipcRenderer.send("browser:set-bounds", id, bounds),
   onNavigation: (callback: (info: NavigationInfo) => void) => {
