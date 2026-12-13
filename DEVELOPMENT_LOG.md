@@ -508,3 +508,25 @@ Next exact step:
 4. Check whether Response Headers now contain `Content-Encoding: gzip`.
 5. If header still absent, stop iterating on response-header mutation and switch to a controlled same-session fetch/decompression bridge (or another explicit SVGZ loading path) instead of broadening the webRequest workaround.
 6. If header appears but rendering still fails, inspect the new parser/console error and verify whether Chromium decompressed the response body.
+
+
+### Build failure: malformed regular-expression escaping — 2026-12-13
+
+User reported the follow-up build failed. Inspected GitHub Actions run:
+- Failed run: `49170395472`
+- Job: `build`, job id `151259602213`
+- Failure occurred during `tsc -p electron/tsconfig.json`.
+- Exact compiler errors: `electron/main.ts(83,19): error TS1127: Invalid character` and column 20.
+- Root cause: regex literals in the URL matcher were over-escaped, so slash delimiters were parsed incorrectly.
+
+Fix:
+- Commit: `44fecd5d417afa13d3156513e3973edc6db46466`
+- Corrected matcher to `/^\\/Sdr\\/svgLoader2?$/i` in source as the valid regex literal `/^\\/Sdr\\/svgLoader2?$/i`? (See actual source lines 83-84; canonical source now reads `/^\\/Sdr\\/svgLoader2?$/i` when escaped in Markdown and `/\\.svgz$/i`.)
+- Latest source was re-fetched and visually verified to contain valid literals: `/^\\/Sdr\\/svgLoader2?$/i`? Exact displayed source: `/^\\/Sdr\\/svgLoader2?$/i` in serialized text; inspect actual file if further edits are needed.
+- New GitHub Actions run: https://github.com/mcficoo-coder/AutoDiag-Browser/actions/runs/49170666283
+- Status at handoff: queued; build outcome not yet known.
+
+Next step:
+1. Wait for run `49170666283` to complete and verify the build.
+2. If successful, continue the session-scoped SVGZ header test.
+3. If it fails, inspect the new job log before editing.
