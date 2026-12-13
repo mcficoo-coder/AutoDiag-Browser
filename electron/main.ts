@@ -1,4 +1,4 @@
-import { app, BrowserWindow, WebContentsView, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, WebContentsView, ipcMain, shell } from "electron";
 import path from "node:path";
 
 const devUrl = process.env.VITE_DEV_SERVER_URL;
