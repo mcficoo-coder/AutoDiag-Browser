@@ -263,3 +263,30 @@ User supplied two cropped Request Headers screenshots for the vehicle-selection 
 - Important hypothesis: AutoDiag Browser loads remote page content inside a sandboxed iframe (current architecture described above). The vehicle-selection navigation is therefore an iframe navigation (Sec-Fetch-Dest: iframe), whereas Brave likely performs top-level document navigation. This is a concrete potential compatibility difference for legacy SEDRE. It is not yet proven to be the cause.
 - Need obtain a full Brave Request Headers screenshot for the same postVehiclesValides.do request to confirm Sec-Fetch-Dest, Referer, User-Agent, Accept, and Accept-Language. Do not ask for or share Cookie, Set-Cookie, Authorization, or session tokens.
 - Do not change iframe architecture until confirming the Brave comparison and reviewing Electron security implications. A dedicated BrowserView/WebContentsView or controlled top-level webContents may ultimately be more compatible than an iframe, while retaining context isolation and safe preload boundaries.
+
+
+### Confirmed Brave vs Electron navigation-context difference — 2026-12-13
+User provided the full Brave Request Headers for the same GET request:
+- Brave: Sec-Fetch-Dest = document
+- Brave: Sec-Fetch-Mode = navigate
+- Brave: Sec-Fetch-Site = same-origin
+- Brave Referer = http://127.0.0.1:6092/Sdr/logon.jsp
+- Brave User-Agent identifies Chrome/159.0.0.0 and Safari/537.36.
+- Brave request has Sec-CH-UA hints for Brave/Chromium; screenshot also visibly included a Cookie header. Do not copy, log, or request cookie values.
+
+Compare with earlier AutoDiag Browser request:
+- Electron: Sec-Fetch-Dest = iframe
+- Electron: Sec-Fetch-Mode = navigate
+- Electron: Sec-Fetch-Site = same-origin
+- Electron Referer = http://127.0.0.1:6092/Sdr/logon.jsp
+- Electron User-Agent identifies autodiag-browser/0.1.0, Chrome/142.0.7444.265, Electron/39.8.10.
+
+This confirms a real request-context difference: Brave loads the vehicle-selection navigation as a top-level document, while AutoDiag Browser currently loads it inside an iframe. This is now the leading compatibility hypothesis for the SEDRE failure. It is not yet proven that this alone causes the Java NullPointerException, but it is a much stronger lead than the earlier missing-image hypothesis.
+
+Next engineering step:
+- Inspect current Electron UI architecture and evaluate replacing the remote-content iframe with a dedicated Electron top-level WebContentsView (preferred modern Electron approach) or another isolated webContents-based browsing surface.
+- Preserve context isolation, sandboxing, and Node integration disabled; do not solve this by enabling Node integration or disabling web security.
+- Ensure address bar, tabs, navigation history, and session handling are wired to the dedicated webContents.
+- Keep the existing React shell and local SVG/SVGZ viewer architecture separate where practical.
+- Before implementation, inspect the current repository source and design a minimal change; test login, vehicle selection, sequential SEDRE navigation, then diagram resources.
+- Never ask the user to share Cookie, Set-Cookie, Authorization, or session token values. The user screenshot included a cookie value; treat it as sensitive and do not repeat it in logs or outputs.
