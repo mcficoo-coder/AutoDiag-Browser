@@ -34,6 +34,10 @@ Initial application shell and standalone SVG viewer. The first demo schematic is
 
 SEDRE compatibility must be validated against the actual installed version, its local server, browser scripts and SVG assets before claiming support.
 
+## Development handoff
+
+See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for the current project status, implementation history, verified tests, known issues, next steps and handoff notes. Update this file as development progresses so work can continue in a new chat.
+
 ## Security
 
 Remote/local page content is kept in an isolated iframe in the renderer. Electron Node integration remains disabled. The application does not globally disable Chromium web security or silently bypass origin restrictions. Only use trusted local service applications and networks.
