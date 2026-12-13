@@ -449,3 +449,33 @@ Next engineering step:
 5. Test the diagram and verify whether the SVG renders and whether SEDRE's interactive links/events still work.
 6. Record commit SHA and build/test outcome after any code change.
 
+
+
+### Scoped SVGZ HTTP header compatibility test — 2026-12-13
+
+User approved a minimal test to address the confirmed raw-GZIP SVGZ response.
+
+Code change:
+- Commit: `a4c848fba1f31593de3c144005a8c195fa3752e5`
+- File: `electron/main.ts`
+- Added a narrowly scoped `session.defaultSession.webRequest.onHeadersReceived` handler.
+- Applies only to `http://127.0.0.1:6092/Sdr/svgLoader*` and `svgLoader2*`.
+- Further checks the query parameter `r_resource` ends in `.svgz`.
+- If no Content-Encoding header exists, adds `Content-Encoding: gzip`; otherwise leaves the response header unchanged.
+- All other requests are passed through unchanged.
+- No cookies, credentials, request bodies, or session data are read or logged.
+- Existing context isolation, sandboxing, Node integration and webSecurity settings are unchanged.
+
+Build/test:
+- GitHub Actions run: https://github.com/mcficoo-coder/AutoDiag-Browser/actions/runs/49169371066
+- At handoff, workflow status was `in_progress`; no build success is claimed yet.
+- No local SEDRE runtime test has been performed yet.
+
+Next exact step:
+1. Check Actions run 49169371066 until completed.
+2. If successful, download the latest Windows build artifact from that run.
+3. Launch AutoDiag Browser, log into SEDRE, navigate to the same Peugeot 206 diagram that previously showed Encoding error.
+4. Verify whether the diagram now renders.
+5. If it renders, test at least one interactive diagram action (click a component/link, zoom, pan) to see whether native SEDRE interactions work.
+6. If it still fails, inspect the new console/network error; do not broaden the header rewrite without evidence.
+7. Update this log with the user's runtime result and next step.
