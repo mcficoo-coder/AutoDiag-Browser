@@ -4,14 +4,15 @@ import { Maximize, Minus, Plus, RotateCcw, RotateCw, Upload } from "lucide-react
 type Props = { svg?: string };
 
 async function readSvgFile(file: File): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
   const isGzip = bytes[0] === 0x1f && bytes[1] === 0x8b;
 
   if (isGzip || file.name.toLowerCase().endsWith(".svgz")) {
     if (!("DecompressionStream" in window)) {
       throw new Error("Ovaj Chromium nema podršku za GZIP dekompresiju.");
     }
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"));
     return await new Response(stream).text();
   }
 
