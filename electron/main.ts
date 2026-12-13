@@ -1,10 +1,65 @@
-import { app, BrowserWindow, shell } from "electron";
+import { app, BrowserWindow, WebContentsView, ipcMain, shell } from "electron";
 import path from "node:path";
 
 const devUrl = process.env.VITE_DEV_SERVER_URL;
+const browserViews = new Map<number, WebContentsView>();
+let mainWindow: BrowserWindow | null = null;
+let activeViewId: number | null = null;
+
+function isWebUrl(value: string): boolean {
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function hideAllBrowserViews(): void {
+  for (const view of browserViews.values()) {
+    view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+  }
+}
+
+function createBrowserView(id: number): WebContentsView {
+  const view = new WebContentsView({
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true
+    }
+  });
+
+  view.webContents.setWindowOpenHandler(({ url }) => {
+    if (isWebUrl(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+
+  view.webContents.on("did-navigate", (_event, url) => {
+    mainWindow?.webContents.send("browser:navigation", {
+      id, url, title: view.webContents.getTitle(),
+      canGoBack: view.webContents.navigationHistory.canGoBack(),
+      canGoForward: view.webContents.navigationHistory.canGoForward()
+    });
+  });
+  view.webContents.on("page-title-updated", (_event, title) => {
+    mainWindow?.webContents.send("browser:title", { id, title });
+  });
+  view.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (isMainFrame && errorCode !== -3) {
+      mainWindow?.webContents.send("browser:error", { id, errorCode, errorDescription, url: validatedURL });
+    }
+  });
+
+  browserViews.set(id, view);
+  mainWindow?.contentView.addChildView(view);
+  view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+  return view;
+}
 
 function createWindow(): void {
-  const window = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 980,
@@ -19,15 +74,85 @@ function createWindow(): void {
     }
   });
 
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    // External links are opened in the operating system browser.
-    void shell.openExternal(url);
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isWebUrl(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
 
-  if (devUrl) void window.loadURL(devUrl);
-  else void window.loadFile(path.join(__dirname, "../dist/index.html"));
+  mainWindow.on("closed", () => {
+    for (const view of browserViews.values()) view.webContents.close();
+    browserViews.clear();
+    activeViewId = null;
+    mainWindow = null;
+  });
+
+  if (devUrl) void mainWindow.loadURL(devUrl);
+  else void mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
 }
+
+ipcMain.handle("browser:open-tab", (_event, id: number, url: string) => {
+  if (!Number.isInteger(id) || !isWebUrl(url) || !mainWindow) return false;
+  let view = browserViews.get(id);
+  if (!view) view = createBrowserView(id);
+  hideAllBrowserViews();
+  activeViewId = id;
+  mainWindow.contentView.addChildView(view);
+  void view.webContents.loadURL(url);
+  return true;
+});
+
+ipcMain.handle("browser:activate-tab", (_event, id: number) => {
+  const view = browserViews.get(id);
+  if (!view || !mainWindow) {
+    hideAllBrowserViews();
+    activeViewId = null;
+    return false;
+  }
+  hideAllBrowserViews();
+  activeViewId = id;
+  mainWindow.contentView.addChildView(view);
+  return true;
+});
+
+ipcMain.handle("browser:close-tab", (_event, id: number) => {
+  const view = browserViews.get(id);
+  if (!view || !mainWindow) return;
+  mainWindow.contentView.removeChildView(view);
+  view.webContents.close();
+  browserViews.delete(id);
+  if (activeViewId === id) activeViewId = null;
+});
+
+ipcMain.on("browser:set-bounds", (_event, id: number, bounds: { x: number; y: number; width: number; height: number }) => {
+  if (id !== activeViewId) return;
+  const view = browserViews.get(id);
+  if (!view) return;
+  const safe = {
+    x: Math.max(0, Math.round(bounds.x)),
+    y: Math.max(0, Math.round(bounds.y)),
+    width: Math.max(0, Math.round(bounds.width)),
+    height: Math.max(0, Math.round(bounds.height))
+  };
+  view.setBounds(safe);
+});
+
+ipcMain.handle("browser:navigate", (_event, id: number, url: string) => {
+  const view = browserViews.get(id);
+  if (!view || !isWebUrl(url)) return false;
+  void view.webContents.loadURL(url);
+  return true;
+});
+ipcMain.handle("browser:back", (_event, id: number) => {
+  const view = browserViews.get(id);
+  if (view?.webContents.navigationHistory.canGoBack()) view.webContents.navigationHistory.goBack();
+});
+ipcMain.handle("browser:forward", (_event, id: number) => {
+  const view = browserViews.get(id);
+  if (view?.webContents.navigationHistory.canGoForward()) view.webContents.navigationHistory.goForward();
+});
+ipcMain.handle("browser:reload", (_event, id: number) => {
+  browserViews.get(id)?.webContents.reload();
+});
 
 app.whenReady().then(() => {
   createWindow();
