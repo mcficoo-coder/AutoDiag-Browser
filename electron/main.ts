@@ -80,8 +80,8 @@ function installSedreSvgzCompatibility(targetSession: Electron.Session): void {
         const resource = requestUrl.searchParams.get("r_resource") ?? "";
         isSvgzResource =
           requestUrl.origin === "http://127.0.0.1:6092" &&
-          /^\\/Sdr\\/svgLoader2?$/i.test(requestUrl.pathname) &&
-          /\\.svgz$/i.test(resource);
+          /^\/Sdr\/svgLoader2?$/i.test(requestUrl.pathname) &&
+          /\.svgz$/i.test(resource);
       } catch {
         // Invalid URLs are passed through unchanged.
       }
