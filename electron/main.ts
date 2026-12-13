@@ -1,4 +1,4 @@
-import { app, BrowserWindow, WebContentsView, ipcMain, shell } from "electron";
+import { app, BrowserWindow, WebContentsView, ipcMain, session, shell } from "electron";
 import path from "node:path";
 
 const devUrl = process.env.VITE_DEV_SERVER_URL;
@@ -56,6 +56,46 @@ function createBrowserView(id: number): WebContentsView {
   mainWindow?.contentView.addChildView(view);
   view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
   return view;
+}
+
+
+/**
+ * SEDRE 4.6.0 serves .svgz resources as raw GZIP bytes but omits the
+ * HTTP Content-Encoding header. Tell Chromium to decompress only those
+ * known same-origin diagram responses; leave all other traffic untouched.
+ */
+function installSedreSvgzCompatibility(): void {
+  session.defaultSession.webRequest.onHeadersReceived(
+    { urls: ["http://127.0.0.1:6092/Sdr/svgLoader*", "http://127.0.0.1:6092/Sdr/svgLoader2*"] },
+    (details, callback) => {
+      let isSvgzResource = false;
+      try {
+        const requestUrl = new URL(details.url);
+        const resource = requestUrl.searchParams.get("r_resource") ?? "";
+        isSvgzResource =
+          requestUrl.origin === "http://127.0.0.1:6092" &&
+          /\\.svgz$/i.test(resource);
+      } catch {
+        // Invalid URLs are passed through unchanged.
+      }
+
+      if (!isSvgzResource) {
+        callback({ responseHeaders: details.responseHeaders });
+        return;
+      }
+
+      const responseHeaders = { ...(details.responseHeaders ?? {}) };
+      const encodingKey = Object.keys(responseHeaders).find(
+        key => key.toLowerCase() === "content-encoding"
+      );
+
+      if (!encodingKey) {
+        responseHeaders["Content-Encoding"] = ["gzip"];
+      }
+
+      callback({ responseHeaders });
+    }
+  );
 }
 
 function createWindow(): void {
@@ -162,6 +202,7 @@ ipcMain.handle("browser:open-devtools", (_event, id: number) => {
 });
 
 app.whenReady().then(() => {
+  installSedreSvgzCompatibility();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
