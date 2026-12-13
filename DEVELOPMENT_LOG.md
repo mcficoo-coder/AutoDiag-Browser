@@ -233,3 +233,10 @@ Next diagnostic priorities:
 Caution:
 - The generic error response previously captured contained a server-side NullPointerException in PostVehiculesValidesAction, but this alone does not establish whether the root trigger is SEDRE itself or a browser-specific difference in submitted form/session state.
 - The missing decorative GIF 404s were reproduced in Brave and are not the cause.
+
+
+### Additional test result — 2026-12-13
+- User tested the login URL in a NEW AutoDiag Browser tab.
+- Result: the SEDRE failure still occurs immediately after selecting the vehicle.
+- Therefore, opening a new tab in AutoDiag Browser does not resolve its vehicle-selection failure. This differs from Brave, where a new tab allows the login URL to reopen after a failed session.
+- Next step remains capturing the exact AutoDiag Browser Network request for vehicle selection (especially Payload/Form Data and Response) and comparing it with the successful Brave request. Do not share Cookie, Set-Cookie, Authorization, or session token values.
