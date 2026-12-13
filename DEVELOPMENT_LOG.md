@@ -203,3 +203,33 @@ Not yet verified:
 - Whether the SEDRE APT page and diagrams can be navigated end-to-end in AutoDiag Browser.
 
 Do not modify code based only on the current evidence. First compare the failing request with a successful Brave request.
+
+
+## 10. Follow-up SEDRE observations — 2026-12-13
+
+User clarified an important distinction:
+- SEDRE is accessible in ordinary browsers and the local login URL can work in Brave.
+- In Brave, user can log in, select the vehicle, and proceed through the workflow; however, wiring diagrams are not displayed (legacy SEDRE SVG Viewer/plugin limitation remains).
+- When the SEDRE connection/session fails in Brave, reopening the same login URL in the same tab may no longer work. Opening the login URL in a NEW browser tab allows it to open again.
+- In AutoDiag Browser, the login page can now open, but user reports they cannot select the vehicle there. This differs from Brave, where vehicle selection and later navigation work.
+- Therefore do not collapse all observed failures into one generic SEDRE server failure. There are at least two distinct issues to investigate:
+  1. AutoDiag Browser-specific vehicle-selection failure.
+  2. SEDRE session/navigation instability in Brave and the user's Windows 7 setup, with same-tab recovery failing but new-tab recovery working.
+- The Brave workflow reaching diagram pages but not displaying diagrams is a separate rendering/plugin issue; the goal remains to replace the obsolete SVG viewer with AutoDiag's own SVG/SVGZ renderer while preserving interactive diagram behavior.
+
+Updated test matrix:
+| Environment | Login | Vehicle selection / navigation | Diagrams |
+| --- | --- | --- | --- |
+| Brave | Works | Works when session is healthy; after session failure same-tab login URL may fail, new tab works | Not displayed |
+| AutoDiag Browser (Electron) | Opens | User currently cannot select vehicle | Not reached |
+| Legacy Windows 7 setup | Intermittently works | Can lose session after Back navigation or sometimes spontaneously; must repeat workflow | Legacy viewer unreliable |
+
+Next diagnostic priorities:
+1. Compare the exact vehicle-selection request from Brave (successful) with AutoDiag Browser (failing): request URL/method, form payload, relevant non-secret headers, response body, and redirect chain. Never request Cookie, Set-Cookie, Authorization, or session token values.
+2. In AutoDiag Browser inspect Console errors at the moment the vehicle is selected; capture the failing Network request and response.
+3. Test whether a NEW tab in AutoDiag Browser changes the vehicle-selection result, mirroring Brave's recovery behavior.
+4. Only after vehicle navigation works, investigate SEDRE diagram resource loading and implement the SVG/SVGZ rendering path.
+
+Caution:
+- The generic error response previously captured contained a server-side NullPointerException in PostVehiculesValidesAction, but this alone does not establish whether the root trigger is SEDRE itself or a browser-specific difference in submitted form/session state.
+- The missing decorative GIF 404s were reproduced in Brave and are not the cause.
