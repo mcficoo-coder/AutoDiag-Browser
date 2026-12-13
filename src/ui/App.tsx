@@ -41,7 +41,7 @@ export default function App() {
   useEffect(() => {
     const offNavigation = window.autoDiag.onNavigation((info) => {
       setTabs(old => old.map(t => t.id === info.id
-        ? { ...t, url: info.url, title: info.title || info.url.replace(/^https?:\\/\/, "") }
+        ? { ...t, url: info.url, title: info.title || info.url.replace(/^https?:\/\//, "") }
         : t));
       if (info.id === activeId) setAddress(info.url);
       setStatus("Ready");
@@ -74,9 +74,9 @@ export default function App() {
   function navigate(raw = address) {
     const value = raw.trim();
     if (!value) return;
-    const url = /^https?:\\/\/i.test(value) ? value : `http://${value}`;
+    const url = /^https?:\/\//i.test(value) ? value : `http://${value}`;
     setAddress(url);
-    setTabs(old => old.map(t => t.id === activeId ? { ...t, title: url.replace(/^https?:\\/\/, ""), url } : t));
+    setTabs(old => old.map(t => t.id === activeId ? { ...t, title: url.replace(/^https?:\/\//, ""), url } : t));
     setView("browser");
     setStatus("Učitavanje…");
     void window.autoDiag.openTab(activeId, url);
