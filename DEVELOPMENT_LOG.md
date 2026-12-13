@@ -240,3 +240,26 @@ Caution:
 - Result: the SEDRE failure still occurs immediately after selecting the vehicle.
 - Therefore, opening a new tab in AutoDiag Browser does not resolve its vehicle-selection failure. This differs from Brave, where a new tab allows the login URL to reopen after a failed session.
 - Next step remains capturing the exact AutoDiag Browser Network request for vehicle selection (especially Payload/Form Data and Response) and comparing it with the successful Brave request. Do not share Cookie, Set-Cookie, Authorization, or session token values.
+
+
+### Request-header comparison — 2026-12-13
+User supplied two cropped Request Headers screenshots for the vehicle-selection GET request:
+- One screenshot shows Accept including image/jxl and Accept-Language "en-US,en;q=0.6"; other fields are cropped out.
+- The AutoDiag Browser screenshot is identifiable by User-Agent:
+  Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) autod iag-browser/0.1.0 Chrome/142.0.7444.265 Electron/39.8.10 Safari/537.36
+  (actual visible UA token: "autodiag-browser/0.1.0"; do not assume Brave UA from the cropped screenshot).
+- AutoDiag request headers visibly include:
+  Referer: http://127.0.0.1:6092/Sdr/logon.jsp
+  Sec-Fetch-Dest: iframe
+  Sec-Fetch-Mode: navigate
+  Sec-Fetch-Site: same-origin
+  Sec-Fetch-Storage-Access: active
+  Sec-Fetch-User: ?1
+  Upgrade-Insecure-Requests: 1
+  Accept-Language: en-US
+  Accept-Encoding: gzip, deflate, br, zstd
+  Connection: keep-alive
+  Host: 127.0.0.1:6092
+- Important hypothesis: AutoDiag Browser loads remote page content inside a sandboxed iframe (current architecture described above). The vehicle-selection navigation is therefore an iframe navigation (Sec-Fetch-Dest: iframe), whereas Brave likely performs top-level document navigation. This is a concrete potential compatibility difference for legacy SEDRE. It is not yet proven to be the cause.
+- Need obtain a full Brave Request Headers screenshot for the same postVehiclesValides.do request to confirm Sec-Fetch-Dest, Referer, User-Agent, Accept, and Accept-Language. Do not ask for or share Cookie, Set-Cookie, Authorization, or session tokens.
+- Do not change iframe architecture until confirming the Brave comparison and reviewing Electron security implications. A dedicated BrowserView/WebContentsView or controlled top-level webContents may ultimately be more compatible than an iframe, while retaining context isolation and safe preload boundaries.
