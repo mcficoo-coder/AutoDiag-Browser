@@ -389,3 +389,34 @@ Not yet known:
 - At the start of EVERY new ChatGPT conversation about AutoDiag Browser, read DEVELOPMENT_LOG.md and inspect the current repository state before proposing or changing code. Continue from the exact "Next engineering step" of the latest unresolved issue; do not make the user repeat prior diagnostics.
 - At the end of each work session, update DEVELOPMENT_LOG.md with current status and handoff instructions so the next chat can resume without losing context.
 - Never record or reproduce Cookie, Set-Cookie, Authorization, passwords, or session identifiers.
+
+
+
+### Diagnostic tooling implementation — 2026-12-13
+
+User approved adding DevTools access to the active SEDRE WebContentsView.
+
+Changes pushed:
+- `1232c5dfbf3cd5362b837d626fa3fd45e387e237` — add IPC handler `browser:open-devtools` in Electron main process. It opens DevTools detached for the selected WebContentsView, and safely returns false if the tab/view is missing or destroyed.
+- `57dbf587ccbb39282ae95da4c80c753804c71c4a` — expose the narrow `openDevTools(id)` method through preload.
+- `7c07be1cef4cde44f6bd95dbdb2228b7797c2c70` — add a `SEDRE DevTools` toolbar button in the React shell, next to SVG Viewer. It opens DevTools for the currently active SEDRE tab rather than the main React shell.
+
+Security:
+- No Node integration or web security settings changed.
+- No cookies, credentials, request bodies, or session values are logged or exposed.
+- DevTools is opened detached for the child WebContentsView.
+
+Test status:
+- Code pushed to main.
+- GitHub Actions build status not yet checked at the time of this log update.
+- User has not yet tested the new SEDRE DevTools button.
+
+Next exact step:
+1. Check the latest GitHub Actions run for commit `7c07be1`.
+2. If build succeeds, ask user to download the Actions artifact and install/run it.
+3. Navigate in SEDRE to the diagram page that displays `Encoding error`.
+4. Click `SEDRE DevTools` in AutoDiag Browser toolbar. The detached DevTools should now show SEDRE requests in Network.
+5. In Network, enable Preserve log, reload the diagram page, and select the request whose URL includes `postAffineRechercheDescripteur.do`, `postListeDomaineFonction.do`, `svgLoader`, or `svgLoader2`.
+6. Inspect Response Headers and report only Content-Type, Content-Encoding, Content-Length (if present), status, and request path. Never share Cookie, Set-Cookie, Authorization, passwords, or session identifiers.
+7. Update this log with the observed headers and next diagnosis before ending the work session.
+
