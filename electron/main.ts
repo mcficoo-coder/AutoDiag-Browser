@@ -3,6 +3,7 @@ import path from "node:path";
 
 const devUrl = process.env.VITE_DEV_SERVER_URL;
 const browserViews = new Map<number, WebContentsView>();
+const svgzCompatibilitySessions = new WeakSet<Electron.Session>();
 let mainWindow: BrowserWindow | null = null;
 let activeViewId: number | null = null;
 
@@ -30,6 +31,8 @@ function createBrowserView(id: number): WebContentsView {
       webSecurity: true
     }
   });
+
+  installSedreSvgzCompatibility(view.webContents.session);
 
   view.webContents.setWindowOpenHandler(({ url }) => {
     if (isWebUrl(url)) void shell.openExternal(url);
@@ -61,12 +64,15 @@ function createBrowserView(id: number): WebContentsView {
 
 /**
  * SEDRE 4.6.0 serves .svgz resources as raw GZIP bytes but omits the
- * HTTP Content-Encoding header. Tell Chromium to decompress only those
- * known same-origin diagram responses; leave all other traffic untouched.
+ * HTTP Content-Encoding header. Register on the actual session used by
+ * each SEDRE WebContentsView and only modify those exact diagram responses.
  */
-function installSedreSvgzCompatibility(): void {
-  session.defaultSession.webRequest.onHeadersReceived(
-    { urls: ["http://127.0.0.1:6092/Sdr/svgLoader*", "http://127.0.0.1:6092/Sdr/svgLoader2*"] },
+function installSedreSvgzCompatibility(targetSession: Electron.Session): void {
+  if (svgzCompatibilitySessions.has(targetSession)) return;
+  svgzCompatibilitySessions.add(targetSession);
+
+  targetSession.webRequest.onHeadersReceived(
+    { urls: ["http://*/*"] },
     (details, callback) => {
       let isSvgzResource = false;
       try {
@@ -74,6 +80,7 @@ function installSedreSvgzCompatibility(): void {
         const resource = requestUrl.searchParams.get("r_resource") ?? "";
         isSvgzResource =
           requestUrl.origin === "http://127.0.0.1:6092" &&
+          /^\\/Sdr\\/svgLoader2?$/i.test(requestUrl.pathname) &&
           /\\.svgz$/i.test(resource);
       } catch {
         // Invalid URLs are passed through unchanged.
@@ -84,14 +91,16 @@ function installSedreSvgzCompatibility(): void {
         return;
       }
 
-      const responseHeaders = { ...(details.responseHeaders ?? {}) };
+      const responseHeaders: Record<string, string[]> = {};
+      for (const [name, values] of Object.entries(details.responseHeaders ?? {})) {
+        responseHeaders[name] = Array.isArray(values) ? [...values] : [String(values)];
+      }
+
       const encodingKey = Object.keys(responseHeaders).find(
         key => key.toLowerCase() === "content-encoding"
       );
 
-      if (!encodingKey) {
-        responseHeaders["Content-Encoding"] = ["gzip"];
-      }
+      if (!encodingKey) responseHeaders["Content-Encoding"] = ["gzip"];
 
       callback({ responseHeaders });
     }
@@ -202,7 +211,6 @@ ipcMain.handle("browser:open-devtools", (_event, id: number) => {
 });
 
 app.whenReady().then(() => {
-  installSedreSvgzCompatibility();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
