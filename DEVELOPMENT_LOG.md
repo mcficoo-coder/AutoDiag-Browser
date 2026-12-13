@@ -420,3 +420,32 @@ Next exact step:
 6. Inspect Response Headers and report only Content-Type, Content-Encoding, Content-Length (if present), status, and request path. Never share Cookie, Set-Cookie, Authorization, passwords, or session identifiers.
 7. Update this log with the observed headers and next diagnosis before ending the work session.
 
+
+
+### SVGZ response confirmed as raw GZIP — 2026-12-13
+
+User inspected the Network response for:
+`/Sdr/svgLoader?r_code_image=T1&r_resource=e7e00239.svgz`
+
+Verified from DevTools:
+- Request method: GET
+- Status: 200 OK
+- Response Content-Type: `image/svg+xml`
+- No `Content-Encoding` response header was present.
+- User copied the first response bytes: `1F 8B 08` (GZIP magic/header).
+- Therefore the response body is GZIP-compressed SVGZ data, but the HTTP response does not declare `Content-Encoding: gzip`. Chromium is likely trying to parse the compressed bytes as XML, matching the observed line 1, column 1 Encoding error.
+- The separate `postAffineRechercheDescripteur.do` request is a normal HTML response (`text/html; charset=UTF-8`); it is not the binary diagram resource.
+
+Current diagnosis:
+- Root cause of the visible XML parse error is now strongly isolated to the SVGZ response being delivered as compressed bytes without an HTTP Content-Encoding declaration.
+- This is no longer merely a guess that the file is compressed; the GZIP signature confirms it.
+- Do not expose or log Cookie values. User screenshots contained redacted cookies.
+
+Next engineering step:
+1. Review the current SEDRE WebContentsView/session handling and SchematicViewer implementation.
+2. Choose a minimal safe compatibility fix. Candidate diagnostic test: for same-origin SEDRE `/Sdr/svgLoader` and `/Sdr/svgLoader2` responses only, use Electron session webRequest `onHeadersReceived` to add `Content-Encoding: gzip` when the response is demonstrably GZIP and the header is absent. This may let Chromium decompress and preserve native SVG embed interaction.
+3. Alternative controlled path: fetch the authenticated SVGZ resource from the SEDRE page context, decompress with DecompressionStream in a trusted app-controlled path, and pass decoded SVG to SchematicViewer. This requires preserving the existing SEDRE session without exposing cookies to the React shell.
+4. Prefer a narrowly scoped test before committing to a larger viewer rewrite. Do not globally rewrite content encodings or disable web security.
+5. Test the diagram and verify whether the SVG renders and whether SEDRE's interactive links/events still work.
+6. Record commit SHA and build/test outcome after any code change.
+
