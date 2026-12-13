@@ -154,6 +154,13 @@ ipcMain.handle("browser:reload", (_event, id: number) => {
   browserViews.get(id)?.webContents.reload();
 });
 
+ipcMain.handle("browser:open-devtools", (_event, id: number) => {
+  const view = browserViews.get(id);
+  if (!view || view.webContents.isDestroyed()) return false;
+  view.webContents.openDevTools({ mode: "detach", activate: true });
+  return true;
+});
+
 app.whenReady().then(() => {
   createWindow();
   app.on("activate", () => {
