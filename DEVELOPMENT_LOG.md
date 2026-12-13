@@ -73,60 +73,36 @@ Important:
 - The user reported that no diagrams currently work in the old SVG viewer.
 - An earlier direct cURL attempt returned HTTP 500 because session/request context was not reproduced. Do not reuse or expose the session cookie. Test downloads from the authenticated SEDRE browser session using same-origin credentials.
 
-## 5. Current installation blocker (Windows)
+## 5. Windows setup — current verified state
 
 User extracted the repository to:
-E:\AUTI SOFTWARE\Peugeot service box\AutoDiag Browser\AutoDiag-Browser-main
+E:\\AUTI SOFTWARE\\Peugeot service box\\AutoDiag Browser\\AutoDiag-Browser-main
 
 Successful:
 - npm install completed after removing unavailable dependency @electron/tsconfig from package.json.
 - 400 packages were installed.
-- TypeScript Electron compilation succeeds:
-  npm run build:electron
-- Vite starts successfully at http://localhost:5173/
+- npm run build:electron succeeds.
+- Vite starts at http://localhost:5173/.
+- Electron's normal postinstall did not populate its binary, so the user downloaded the official Electron 39.8.10 Windows x64 release ZIP directly from the official GitHub release URL.
+- The release ZIP download succeeded (HTTP redirect followed by HTTP 200; archive size reported as 136,641,055 bytes).
+- Archive inspection confirmed it contains electron.exe.
+- User extracted the official archive into node_modules\\electron\\dist.
+- User created node_modules\\electron\\path.txt containing exactly: electron.exe
+- npx electron --version now returns: v39.8.10
+- This confirms the Electron binary launches. It does NOT yet confirm the full app workflow or Windows installer.
+
+Current next test:
+- Run npm run electron:dev and verify the AutoDiag Browser window and local SEDRE navigation.
+- Do not claim dist:win/installer build has passed.
 
 Package fix already committed:
 - Removed nonexistent @electron/tsconfig dependency from package.json.
 - Commit: 3be74f5e227ef13f6952658d7082ddb851e94ba9
 
-Current failure:
-- Electron npm package is present, but its actual binary has not been downloaded/prepared.
-- Running npm run electron:dev fails in node_modules/electron/index.js with:
-  "Electron failed to install correctly, please delete node_modules/electron and try installing again"
-- node_modules/electron/dist currently contains only the locales directory; no electron.exe.
-- node_modules/electron/path.txt does not exist.
-- Node.js shown in error output: v26.15.0.
-- npm install printed a warning that install scripts were not covered by allowScripts for electron, electron-winstaller and esbuild.
-- User ran npm install-scripts approve electron and npm rebuild electron; rebuild reported success but the binary still was not present.
-- User ran node node_modules\electron\install.js; it exited silently and did not create electron.exe/path.txt.
-- set ELECTRON reported not defined.
-- npm config get ignore-scripts returned false.
-- node -p "process.env.ELECTRON_SKIP_BINARY_DOWNLOAD" returned undefined.
-- npm view electron@39.8.10 dist.tarball successfully returned:
-  https://registry.npmjs.org/electron/-/electron-39.8.10.tgz
-- npm config get registry returned:
-  https://registry.npmjs.org/
-- npx install-electron --no --verbose failed with:
-  "npm error could not determine executable to run"
-  Do not repeat this command; it was not a valid executable entry point in this environment.
-
-Next diagnostic steps:
-1. Inspect Electron package's install script and its debug output/logs; confirm which environment/config variable or download step causes silent exit.
-2. Check network access to Electron's GitHub release binary URL and whether a proxy, firewall, antivirus, or npm policy blocks the binary download. The npm registry tarball being reachable does not prove GitHub release assets are reachable.
-3. Check package install script behavior for Electron 39.8.10 specifically. Use official Electron package documentation/source; do not guess a binary URL if it can be derived from the package's install script.
-4. Consider switching development environment to Node.js 22.12+ LTS if Node 26 is contributing.
-5. Once Electron binary is installed, verify:
-   - dir node_modules\electron\dist
-   - type node_modules\electron\path.txt
-   - npx electron --version
-6. Then run npm run electron:dev.
-
-Do not:
-- Delete the whole project.
-- Run npm audit fix --force.
-- Install unofficial Electron binaries.
-- Share SEDRE session cookies.
-- Claim the Windows build or app has been successfully tested yet.
+Important:
+- The official ZIP and prepared node_modules are local to the user's PC and are not committed to GitHub. Do not upload Electron binaries to the repository.
+- Node.js detected: v26.15.0. Electron CLI runs successfully under this environment; only consider Node 22 LTS if a later compatibility issue appears.
+- Do not delete the whole project, run npm audit fix --force, install unofficial binaries, or expose SEDRE cookies.
 
 ## 6. Useful development commands
 
@@ -154,3 +130,76 @@ If npm reports missing package.json, the command prompt is in the parent folder;
 - Separate verified facts, hypotheses, and unresolved questions.
 - When a user reports terminal output, diagnose from the exact output and ask for only the next useful check.
 - Do not claim a feature, build, or test passed unless there is evidence.
+
+
+## 9. SEDRE / AutoDiag Browser live test log — 2026-12-13
+
+### AutoDiag Browser launch
+Verified:
+- User ran npm run electron:dev after manually installing the official Electron binary.
+- User confirmed: "radi xD" — the app launches.
+- App window screenshot shows AutoDiag Browser 0.1.0, Chromium-based embedded browser, address bar, tabs, SVG Viewer control, and Ready status.
+- Full app launch is verified; Windows installer is not verified.
+
+### SEDRE connection tests
+User's SEDRE 4.6.0 local server:
+- Base: http://127.0.0.1:6092
+- Login page: http://127.0.0.1:6092/Sdr/logon.jsp
+- Base URL without /Sdr/logon.jsp does not take the user directly to login.
+- User can log in and select a vehicle in Brave; in AutoDiag Browser, selecting the vehicle currently produces SEDRE's "a technical problem has occurred / Please reconnect later" page.
+- The same SEDRE installation is known to be unstable on the user's Windows 7 setup too: going back multiple steps, sometimes even without interaction, can lose the session and require repeating vehicle selection through diagram navigation.
+- Closing and reopening the browser window restored the ability to log in after a 404 incident. This suggests session/navigation state may be involved, but root cause is not yet established.
+
+### Network observations and diagnosis
+During AutoDiag Browser selection attempt:
+- Network list showed postVehiclesValides.do with HTTP 200, but the response body was SEDRE's generic technical error page.
+- Several decorative image requests returned 404, including:
+  /Sdr/images/adminpsa/regroupement/haut.gif
+  /Sdr/images/adminpsa/regroupement/hautDroite.gif
+  /Sdr/images/adminpsa/regroupement/fond.gif
+  /Sdr/images/adminpsa/regroupement/gauche.gif
+  /Sdr/images/adminpsa/regroupement/droite.gif
+  /Sdr/images/adminpsa/regroupement/hautGauche.gif
+  /Sdr/images/adminpsa/regroupement/bas.gif
+  /Sdr/images/adminpsa/regroupement/basDroite.gif
+- User tested the direct haut.gif URL in Brave too; it also returned HTTP 404. Therefore these missing decorative images are not the cause of the session failure.
+- The response body for the failed postVehiclesValides.do includes a server-side Java exception:
+  java.lang.NullPointerException
+  at com.inetpsa.sdr.web.consultation.action.PostVehiculesValidesAction.getVehiculesFromListById(PostVehiculesValidesAction.java:91)
+  at com.inetpsa.sdr.web.consultation.action.PostVehiculesValidesAction.doExecute(PostVehiculesValidesAction.java:63)
+- The same error report showed request parameters r_id_vehicule=1126 and r_id_marque=1; session attribute user=utilisateur anonyme and modeleVehiculeForm object displayed as an empty form. This points to a server-side null lookup / session or form state issue, but does not yet prove whether Electron's request differs from Brave's.
+- The error page reports Apache-Coyote/1.1; embedded system details indicate the legacy SEDRE server uses Java 1.5.0_22 and Tomcat 4.1.31.
+- A separate HTML response uploaded later was a valid "APT selection" page for Peugeot 206, with three series choices:
+  206 idSerie=1127 (selected by default),
+  206 (Full mux) idSerie=2,
+  206+ (T3E) idSerie=6700.
+  Its form posts to /Sdr/postChoixSerieAPT.do. It also shows an RPO input and validateAPT() JavaScript submit flow.
+- That APT selection HTML was captured after a page refresh in Brave; user noted the interface was not visible at the time but links/resources still seemed present. Do not assume it represents a fully healthy interactive page; it only proves that response body contained the APT selection markup.
+- The screenshot of the later Brave 404 was from opening the decorative haut.gif URL directly, not the APT page. The response was Apache Tomcat/4.1.31 HTTP 404 for that missing image. The Network panel still showed the earlier postVehiclesValides.do response.
+- A later user paste showed a Tomcat 404 for /Sdr/logon.jsp. (with a trailing dot in the reported path). The user then closed and reopened the window, after which login was available again. The trailing dot may have been introduced by pasted punctuation or URL entry; verify the exact address bar before diagnosing it.
+
+### Current user-facing next step
+Ask the user to manually enter this exact URL in AutoDiag Browser's address bar, with no trailing punctuation:
+http://127.0.0.1:6092/Sdr/logon.jsp
+
+Then confirm whether the login page loads. If it does:
+1. Log in.
+2. Select the vehicle and proceed in order, without refreshing or using Back.
+3. If the technical error returns, inspect the failing postVehiclesValides.do request in Network and compare it with a successful Brave request from the same step.
+4. In both browsers compare request method, URL, Payload/Form Data, status, and response body. Never ask the user to share Cookie, Set-Cookie, Authorization, or other session secrets.
+
+### Current status / hypotheses
+Verified:
+- Electron 39.8.10 executable works.
+- AutoDiag Browser window launches.
+- SEDRE's generic technical error response contains a server-side NullPointerException in PostVehiculesValidesAction.
+- Missing decorative GIFs also 404 in Brave, so they are not specific to Electron.
+- SEDRE is intermittently unstable on the user's legacy Windows 7 setup too.
+
+Not yet verified:
+- Whether AutoDiag Browser's POST payload/session differs from Brave.
+- Whether a clean, strictly sequential SEDRE workflow succeeds in AutoDiag Browser.
+- Whether SEDRE's intermittent failures are entirely server-side or are triggered by browser-specific request/session behavior.
+- Whether the SEDRE APT page and diagrams can be navigated end-to-end in AutoDiag Browser.
+
+Do not modify code based only on the current evidence. First compare the failing request with a successful Brave request.
