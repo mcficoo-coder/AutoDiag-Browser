@@ -290,3 +290,40 @@ Next engineering step:
 - Keep the existing React shell and local SVG/SVGZ viewer architecture separate where practical.
 - Before implementation, inspect the current repository source and design a minimal change; test login, vehicle selection, sequential SEDRE navigation, then diagram resources.
 - Never ask the user to share Cookie, Set-Cookie, Authorization, or session token values. The user screenshot included a cookie value; treat it as sensitive and do not repeat it in logs or outputs.
+
+
+## 11. WebContentsView migration — implementation started 2026-12-13
+
+User approved replacing the iframe-based remote page host with Electron WebContentsView.
+
+Commits:
+- `ab5bbc1f91d51db21d024fe892609a3e67240fed` — replace iframe hosting foundation with isolated WebContentsView tabs in electron/main.ts.
+- `c80a723d1e0e258ce0f3484d780d6bf75ae9de56` — expose safe browser controls through electron/preload.ts.
+- `dbca5560aa1412768ce34e8bb9bda0d6db644892` — update src/ui/App.tsx to remove iframe and use IPC-driven WebContentsView navigation.
+
+Implementation details:
+- Main process now creates one WebContentsView per browser tab ID.
+- Remote content has contextIsolation=true, nodeIntegration=false, sandbox=true, webSecurity=true.
+- Renderer controls open/activate/close/navigate/back/forward/reload via narrow preload IPC methods.
+- Renderer reports workspace bounds; main process sizes the active WebContentsView to the browser content area.
+- Main process sends navigation/title/load-error events back to the React shell.
+- External window-open requests are denied in-app and HTTP(S) links are passed to the OS browser.
+- React shell retains its tab strip, address bar, toolbar, settings, and SVG Viewer module.
+- This change removes the remote-content iframe, which previously caused SEDRE requests to have Sec-Fetch-Dest: iframe. New WebContentsView requests are expected to behave as top-level document navigation, but this must be verified by the user in DevTools.
+- This is an initial implementation, not yet user-tested. Do not claim SEDRE vehicle selection works until confirmed.
+
+Known next tasks:
+1. Check GitHub Actions build for TypeScript/Electron build errors.
+2. If CI passes, ask user to download fresh repository ZIP and install/update dependencies if package changes are introduced (none in this initial migration).
+3. User runs `npm run electron:dev`.
+4. Test login and vehicle selection in SEDRE; inspect Sec-Fetch-Dest and confirm it is document.
+5. Test tab switching, back/forward, refresh, SVG Viewer visibility, and SEDRE navigation.
+6. Fix any issues before adding the updater.
+
+Auto-update plan (not implemented yet):
+- Use electron-updater with GitHub Releases (NSIS installer).
+- Add an update command in the address bar (e.g. `update`) and a visible progress/confirmation UI.
+- Publish versioned installer artifacts and latest.yml to GitHub Releases.
+- Auto-update will work in installed packaged builds, not while running `npm run electron:dev`.
+- Preserve user data and browser session/profile; do not overwrite local settings.
+- Do not claim update support until a packaged installer and an end-to-end update between two releases are tested.
